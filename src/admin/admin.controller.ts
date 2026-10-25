@@ -934,6 +934,12 @@ export class AdminController {
     return this.contacts.list({ q, status }).then((submissions) => ({ submissions }));
   }
 
+  @Get('visitors')
+  @UseGuards(CoachGuard)
+  visitors() {
+    return this.contacts.listVisitors().then((visitors) => ({ visitors }));
+  }
+
   @Get('contacts/:id')
   @UseGuards(CoachGuard)
   async contactDetail(@Param('id') id: string) {

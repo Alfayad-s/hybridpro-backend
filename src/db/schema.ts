@@ -80,10 +80,23 @@ export const contactSubmissions = pgTable(
     email: text('email').notNull(),
     phone: text('phone'),
     goal: text('goal').notNull(),
+    planId: text('plan_id'),
+    planName: text('plan_name'),
+    planDetail: text('plan_detail'),
     status: text('status').default('new').notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (t) => [index('contact_submissions_created_idx').on(t.createdAt), index('contact_submissions_email_idx').on(t.email)],
+);
+
+export const siteVisitors = pgTable(
+  'site_visitors',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (t) => [index('site_visitors_created_idx').on(t.createdAt)],
 );
 
 export const payments = pgTable(

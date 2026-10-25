@@ -73,6 +73,22 @@ function sessionPoolerUrl(raw: string) {
         if (productTable?.rel) {
           await client`ALTER TABLE store_products ADD COLUMN IF NOT EXISTS coming_soon boolean NOT NULL DEFAULT false`;
         }
+        const [contactTable] = await client<{ rel: string | null }[]>`
+          SELECT to_regclass('public.contact_submissions') AS rel
+        `;
+        if (contactTable?.rel) {
+          await client`ALTER TABLE contact_submissions ADD COLUMN IF NOT EXISTS plan_id text`;
+          await client`ALTER TABLE contact_submissions ADD COLUMN IF NOT EXISTS plan_name text`;
+          await client`ALTER TABLE contact_submissions ADD COLUMN IF NOT EXISTS plan_detail text`;
+        }
+        await client`
+          CREATE TABLE IF NOT EXISTS site_visitors (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            name text NOT NULL,
+            created_at timestamp NOT NULL DEFAULT now()
+          )
+        `;
+        await client`CREATE INDEX IF NOT EXISTS site_visitors_created_idx ON site_visitors (created_at)`;
         if (stamped[0]?.version !== schemaVersion) {
           await client`
             CREATE TABLE IF NOT EXISTS coach_availability (
