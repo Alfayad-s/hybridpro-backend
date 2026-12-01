@@ -34,6 +34,7 @@ import { SubscriptionService } from './subscriptions/subscription.service.js';
 import { ExercisesController } from './workout/exercises.controller.js';
 import { ExercisesService } from './workout/exercises.service.js';
 import { MealLibraryService } from './workout/meal-library.service.js';
+import { PlanLibraryService } from './workout/plan-library.service.js';
 import { WorkoutService } from './workout/workout.service.js';
 import { EngagementScheduler } from './engagement/engagement.scheduler.js';
 import { SessionsService } from './sessions/sessions.service.js';
@@ -72,6 +73,7 @@ import { WalletService } from './rewards/wallet.service.js';
     CoachingService,
     ExercisesService,
     MealLibraryService,
+    PlanLibraryService,
     WorkoutService,
     ContactService,
     AuthService,

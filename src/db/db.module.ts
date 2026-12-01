@@ -711,6 +711,18 @@ function sessionPoolerUrl(raw: string) {
           )
         `;
         await client`CREATE INDEX IF NOT EXISTS meal_library_type_idx ON meal_library (type, name)`;
+        await client`
+          CREATE TABLE IF NOT EXISTS coach_plan_library (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            kind text NOT NULL,
+            name text NOT NULL,
+            description text,
+            days text NOT NULL DEFAULT '[]',
+            created_at timestamp DEFAULT now() NOT NULL,
+            updated_at timestamp DEFAULT now() NOT NULL
+          )
+        `;
+        await client`CREATE INDEX IF NOT EXISTS coach_plan_library_kind_idx ON coach_plan_library (kind, name)`;
         await client`ALTER TABLE device_tokens ADD COLUMN IF NOT EXISTS device_id text`;
         await client`ALTER TABLE device_tokens ADD COLUMN IF NOT EXISTS last_active_at timestamp`;
         await client`

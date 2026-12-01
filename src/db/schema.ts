@@ -267,6 +267,21 @@ export const mealLibrary = pgTable(
   (t) => [index('meal_library_type_idx').on(t.type, t.name)],
 );
 
+/** Reusable full-week workout or meal plans for the admin library. */
+export const coachPlanLibrary = pgTable(
+  'coach_plan_library',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    kind: text('kind').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    days: text('days').notNull().default('[]'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (t) => [index('coach_plan_library_kind_idx').on(t.kind, t.name)],
+);
+
 export const deviceTokens = pgTable(
   'device_tokens',
   {

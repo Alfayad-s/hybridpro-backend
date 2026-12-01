@@ -36,6 +36,10 @@ import {
   MealLibraryService,
   type MealLibraryInput,
 } from '../workout/meal-library.service.js';
+import {
+  PlanLibraryService,
+  type PlanLibraryInput,
+} from '../workout/plan-library.service.js';
 import { EngagementService } from '../engagement/engagement.service.js';
 import { WorkoutService } from '../workout/workout.service.js';
 import { SessionsService } from '../sessions/sessions.service.js';
@@ -61,6 +65,7 @@ export class AdminController {
     private readonly hyroxChat: HyroxChatService,
     private readonly store: StoreService,
     private readonly mealLibrary: MealLibraryService,
+    private readonly planLibrary: PlanLibraryService,
     private readonly engagement: EngagementService,
     private readonly sessions: SessionsService,
   ) {}
@@ -276,6 +281,25 @@ export class AdminController {
     } catch (error) {
       console.error('[progress_photos]', error);
     }
+    let activity: Awaited<ReturnType<WorkoutService['listClientActivity']>> = {
+      appLinked: false,
+      workouts: [],
+      meals: [],
+      weights: [],
+      summary: {
+        workoutCount: 0,
+        mealCount: 0,
+        lastWorkoutAt: null,
+        lastMealAt: null,
+        currentWeight: null,
+        goalWeight: null,
+      },
+    };
+    try {
+      activity = await this.workouts.listClientActivity(id);
+    } catch (error) {
+      console.error('[client_activity]', error);
+    }
     return {
       ...detail,
       ...desk,
@@ -283,6 +307,7 @@ export class AdminController {
       assignedMealPlans,
       assignedWaterChallenges,
       progressPhotos,
+      activity,
     };
   }
 
@@ -733,6 +758,30 @@ export class AdminController {
   @UseGuards(CoachGuard)
   deleteMeal(@Param('id') id: string) {
     return this.mealLibrary.remove(id);
+  }
+
+  @Get('plan-library')
+  @UseGuards(CoachGuard)
+  planLibraryList(@Query('kind') kind?: string, @Query('q') q?: string) {
+    return this.planLibrary.list(kind, q);
+  }
+
+  @Post('plan-library')
+  @UseGuards(CoachGuard)
+  createLibraryPlan(@Body() body: PlanLibraryInput) {
+    return this.planLibrary.create(body ?? {});
+  }
+
+  @Patch('plan-library/:id')
+  @UseGuards(CoachGuard)
+  updateLibraryPlan(@Param('id') id: string, @Body() body: PlanLibraryInput) {
+    return this.planLibrary.update(id, body ?? {});
+  }
+
+  @Delete('plan-library/:id')
+  @UseGuards(CoachGuard)
+  deleteLibraryPlan(@Param('id') id: string) {
+    return this.planLibrary.remove(id);
   }
 
   @Get('clients/:id/workout-plans')

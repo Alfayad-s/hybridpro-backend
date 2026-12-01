@@ -331,6 +331,68 @@ export class WorkoutService {
     return this.listOwnProgressPhotos(client.userId);
   }
 
+  /** Workouts, meals, and weight the member logged in the app. */
+  async listClientActivity(subscriptionId: string) {
+    const empty = {
+      appLinked: false,
+      workouts: [] as ReturnType<typeof toClientWorkoutLog>[],
+      meals: [] as ReturnType<typeof toClientMealLog>[],
+      weights: [] as ReturnType<typeof toClientWeightLog>[],
+      summary: {
+        workoutCount: 0,
+        mealCount: 0,
+        lastWorkoutAt: null as string | null,
+        lastMealAt: null as string | null,
+        currentWeight: null as number | null,
+        goalWeight: null as number | null,
+      },
+    };
+    const client = await this.requireLinkedClient(subscriptionId, false);
+    if (!client?.userId) return empty;
+
+    const payload = await this.readPayload(client.userId);
+    const workouts = asObjectList(payload.stores.history?.data)
+      .map(toClientWorkoutLog)
+      .filter((item): item is NonNullable<ReturnType<typeof toClientWorkoutLog>> => item != null)
+      .sort((a, b) => b.completedAt.localeCompare(a.completedAt))
+      .slice(0, 40);
+    const meals = readMealsData(payload)
+      .entries.map(toClientMealLog)
+      .filter((item): item is NonNullable<ReturnType<typeof toClientMealLog>> => item != null)
+      .sort((a, b) => {
+        const date = b.date.localeCompare(a.date);
+        if (date !== 0) return date;
+        return (b.createdAt || '').localeCompare(a.createdAt || '');
+      })
+      .slice(0, 80);
+    const progress =
+      payload.stores.progress?.data && typeof payload.stores.progress.data === 'object'
+        ? (payload.stores.progress.data as Record<string, unknown>)
+        : {};
+    const weights = asObjectList(progress.bodyWeightLog)
+      .map(toClientWeightLog)
+      .filter((item): item is NonNullable<ReturnType<typeof toClientWeightLog>> => item != null)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 30);
+    const goalRaw = Number(progress.goalWeight);
+    const goalWeight = Number.isFinite(goalRaw) && goalRaw > 0 ? goalRaw : null;
+
+    return {
+      appLinked: true,
+      workouts,
+      meals,
+      weights,
+      summary: {
+        workoutCount: workouts.length,
+        mealCount: meals.length,
+        lastWorkoutAt: workouts[0]?.completedAt ?? null,
+        lastMealAt: meals[0]?.createdAt || meals[0]?.date || null,
+        currentWeight: weights[0]?.weight ?? null,
+        goalWeight,
+      },
+    };
+  }
+
   /** Save a physique photo. Every capture is kept so the timeline can show the full history. */
   async saveProgressPhoto(
     userId: string,
@@ -1384,6 +1446,74 @@ function normalizeMealDate(raw?: string) {
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) return null;
   return localDateKey(parsed);
+}
+
+function asObjectList(raw: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'),
+  );
+}
+
+function toClientWorkoutLog(raw: Record<string, unknown>) {
+  const completedAt = typeof raw.completedAt === 'string' ? raw.completedAt : '';
+  if (!completedAt) return null;
+  const exercises = asObjectList(raw.exercises).map((ex) => {
+    const sets = asObjectList(ex.sets).map((set) => ({
+      reps: Math.max(0, Math.round(Number(set.reps) || 0)),
+      weight: Number.isFinite(Number(set.weight)) ? Number(set.weight) : 0,
+      completed: set.completed === true,
+    }));
+    const done = sets.filter((s) => s.completed).length || sets.length;
+    return {
+      name: String(ex.name || 'Exercise').slice(0, 120),
+      completedSets: done,
+      sets,
+    };
+  });
+  return {
+    id: String(raw.id || completedAt),
+    completedAt,
+    durationSeconds: Math.max(0, Math.round(Number(raw.durationSeconds) || 0)),
+    totalVolume: Number.isFinite(Number(raw.totalVolume)) ? Number(raw.totalVolume) : 0,
+    totalSets: Math.max(0, Math.round(Number(raw.totalSets) || 0)),
+    planName: typeof raw.planName === 'string' ? raw.planName : '',
+    dayName: typeof raw.dayName === 'string' ? raw.dayName : '',
+    exercises,
+  };
+}
+
+function toClientMealLog(raw: Record<string, unknown>) {
+  const name = String(raw.name || '').trim();
+  const date = String(raw.date || '').slice(0, 10);
+  if (!name || !date) return null;
+  const typeRaw = String(raw.type || 'snack').toLowerCase();
+  const type = ['breakfast', 'lunch', 'dinner', 'snack'].includes(typeRaw)
+    ? typeRaw
+    : 'snack';
+  return {
+    id: String(raw.id || `${date}-${name}`),
+    date,
+    type,
+    name: name.slice(0, 120),
+    calories: Math.max(0, Math.round(Number(raw.calories) || 0)),
+    proteinG: Math.max(0, Math.round(Number(raw.proteinG) || 0)),
+    carbsG: Math.max(0, Math.round(Number(raw.carbsG) || 0)),
+    fatG: Math.max(0, Math.round(Number(raw.fatG) || 0)),
+    notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : null,
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : null,
+  };
+}
+
+function toClientWeightLog(raw: Record<string, unknown>) {
+  const date = String(raw.date || '').slice(0, 10);
+  const weight = Number(raw.weight);
+  if (!date || !Number.isFinite(weight) || weight <= 0) return null;
+  return {
+    id: String(raw.id || date),
+    date,
+    weight,
+  };
 }
 
 function readMealsData(payload: SyncPayload): MealsData {
